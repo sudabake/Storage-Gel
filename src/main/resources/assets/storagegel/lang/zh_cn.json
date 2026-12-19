@@ -1,0 +1,4 @@
+{
+  "block.storagegel.storage_gel": "储物凝胶",
+  "message.storagegel.warning": "凝胶内有 %s 组物品，拆除后会全部掉落！按住 Shift 挖掘可直接拆除。"
+}

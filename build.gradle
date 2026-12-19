@@ -1,0 +1,52 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.148'
+}
+version = '0.1.0'
+group = 'io.github.sudabake.storagegel'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+repositories { mavenCentral() }
+neoForge {
+    version = '21.1.265'
+    runs {
+        client { client(); gameDirectory = file('run/client'); programArguments.addAll('--width','1080','--height','680'); if (project.hasProperty('smoke')) systemProperty 'storagegel.smoke','true' }
+        server { server(); programArgument '--nogui'; gameDirectory = file('run/server') }
+        gameTestServer {
+            type = 'gameTestServer'
+            gameDirectory = file(project.hasProperty('pack') ? 'run/aenx' : 'run/tests')
+            if (project.hasProperty('pack')) jvmArgument '-Xmx5G'
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'storagegel'
+            systemProperty 'storagegel.tests', 'true'
+        }
+    }
+    mods { storagegel { sourceSet(sourceSets.main) } }
+}
+dependencies {
+    implementation files('local-libs/create-1.21.1-6.0.10.jar')
+    compileOnly fileTree('local-libs') { exclude 'create-*' }
+    if (project.hasProperty('compat')) runtimeOnly fileTree('local-libs') {
+        include 'createmoremachines-*','pipez-*','sophisticated*','Mekanism-*','geckolib-*','architectury-*'
+    }
+    if (project.hasProperty('ae')) runtimeOnly fileTree('local-libs') { include 'appliedenergistics2-*.jar','guideme-*.jar' }
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+test { useJUnitPlatform() }
+jar { exclude '**/testing/**','data/storagegel/structure/empty.nbt' }
+
+// Some mod loaders exit with status zero on initialization errors.
+tasks.named('runGameTestServer').configure {
+    doLast {
+        def log = file(project.hasProperty('pack') ? 'run/aenx/logs/latest.log' : 'run/tests/logs/latest.log')
+        if (!log.exists() || !(log.getText('UTF-8') =~ /All [1-9][0-9]* required tests passed/))
+            throw new GradleException("Missing GameTest result in " + log)
+    }
+}
+tasks.named('runClient').configure {
+    doLast {
+        if(project.hasProperty('smoke') && !file('run/client/logs/latest.log').getText('UTF-8').contains('GEL_CLIENT_PASSED'))
+            throw new GradleException("Client smoke did not finish")
+    }
+}
